@@ -1,0 +1,873 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Jadwal Pelajaran Sekolah Kelas XII</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+  
+  <style>
+    :root {
+      --primary: #4361ee;
+      --secondary: #3f37c9;
+      --success: #4cc9f0;
+      --light: #f8f9fa;
+      --dark: #212529;
+    }
+    
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background-color: #f0f2f5;
+      color: #333;
+    }
+    
+    .navbar {
+      background: linear-gradient(135deg, var(--primary), var(--secondary));
+    }
+    
+    .card {
+      border-radius: 10px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+      transition: transform 0.3s ease;
+      border: none;
+    }
+    
+    .card:hover {
+      transform: translateY(-5px);
+    }
+    
+    .card-header {
+      background: linear-gradient(135deg, var(--primary), var(--secondary));
+      color: white;
+      border-radius: 10px 10px 0 0 !important;
+    }
+    
+    .btn-primary {
+      background-color: var(--primary);
+      border-color: var(--primary);
+    }
+    
+    .btn-primary:hover {
+      background-color: var(--secondary);
+      border-color: var(--secondary);
+    }
+    
+    .schedule-cell {
+      transition: all 0.2s ease;
+    }
+    
+    .schedule-cell:hover {
+      background-color: rgba(67, 97, 238, 0.1);
+      cursor: pointer;
+    }
+    
+    .action-buttons .btn {
+      margin-right: 5px;
+    }
+    
+    .print-only {
+      display: none;
+    }
+    
+    .alert-firebase {
+      display: none;
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 1050;
+      max-width: 350px;
+    }
+    
+    /* Gaya tambahan untuk tim pengembang */
+    .team-member {
+      display: flex;
+      align-items: center;
+      padding: 12px;
+      margin-bottom: 10px;
+      background-color: #f8f9fa;
+      border-radius: 8px;
+    }
+    
+    .team-member-avatar {
+      font-size: 2.5rem;
+      color: #4361ee;
+      margin-right: 15px;
+    }
+    
+    .team-member-info h6 {
+      margin-bottom: 3px;
+      color: #212529;
+    }
+    
+    .team-member-info p {
+      margin-bottom: 0;
+      color: #6c757d;
+      font-size: 0.9rem;
+    }
+    
+    /* Perbaikan untuk cetak */
+    @media print {
+      body * {
+        visibility: hidden;
+        background: white !important;
+        color: black !important;
+      }
+      .print-section, .print-section * {
+        visibility: visible;
+      }
+      .print-section {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        padding: 15px;
+        margin: 0;
+      }
+      .print-only {
+        display: block;
+      }
+      .no-print {
+        display: none !important;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+      }
+      table, th, td {
+        border: 1px solid black;
+      }
+      th, td {
+        padding: 8px;
+        text-align: left;
+      }
+      th {
+        background-color: #f2f2f2 !important;
+      }
+      .table-bordered {
+        border: 1px solid #000 !important;
+      }
+      .table-bordered th, .table-bordered td {
+        border: 1px solid #000 !important;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <!-- Alert untuk error Firebase -->
+  <div class="alert alert-warning alert-dismissible fade show alert-firebase" role="alert">
+    <strong><i class="fas fa-exclamation-triangle me-2"></i>Koneksi Error</strong>
+    <span id="error-message">Tidak dapat terhubung ke server. Data yang ditampilkan mungkin tidak terbaru.</span>
+    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+  </div>
+
+  <!-- Navbar -->
+  <nav class="navbar navbar-expand-lg navbar-dark mb-4">
+    <div class="container">
+      <a class="navbar-brand" href="#">
+        <i class="fas fa-calendar-alt me-2"></i>Jadwal Pelajaran
+      </a>
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+      <div class="collapse navbar-collapse" id="navbarNav">
+        <ul class="navbar-nav ms-auto">
+          <li class="nav-item">
+            <a class="nav-link" href="#" id="printBtn"><i class="fas fa-print me-1"></i> Cetak</a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link" href="#" id="shareBtn"><i class="fab fa-whatsapp me-1"></i> Bagikan</a>
+          </li>
+        </ul>
+      </div>
+    </div>
+  </nav>
+
+  <div class="container mb-5">
+    <div class="row mb-4">
+      <div class="col-md-8">
+        <h2 class="text-dark">Jadwal Pelajaran</h2>
+        <p class="text-muted">Kelola jadwal pelajaran dengan mudah dan efisien</p>
+      </div>
+      <div class="col-md-4 text-end">
+        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#tambahModal">
+          <i class="fas fa-plus me-1"></i> Tambah Jadwal
+        </button>
+      </div>
+    </div>
+
+    <!-- Jadwal Table -->
+    <div class="card">
+      <div class="card-header">
+        <h5 class="card-title mb-0">Daftar Jadwal Pelajaran</h5>
+      </div>
+      <div class="card-body">
+        <div class="table-responsive">
+          <table class="table table-hover" id="jadwal-table">
+            <thead>
+              <tr>
+                <th scope="col">Hari</th>
+                <th scope="col">Waktu</th>
+                <th scope="col">Mata Pelajaran</th>
+                <th scope="col">Guru</th>
+                <th scope="col">Kelas</th>
+                <th scope="col" class="text-center no-print">Aksi</th>
+              </tr>
+            </thead>
+            <tbody>
+              <!-- Data akan diisi oleh JavaScript -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Tambah -->
+  <div class="modal fade" id="tambahModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Tambah Jadwal Pelajaran</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <form id="formTambah">
+            <div class="mb-3">
+              <label for="hari" class="form-label">Hari</label>
+              <select class="form-select" id="hari" required>
+                <option value="">Pilih Hari</option>
+                <option value="Senin">Senin</option>
+                <option value="Selasa">Selasa</option>
+                <option value="Rabu">Rabu</option>
+                <option value="Kamis">Kamis</option>
+                <option value="Jumat">Jumat</option>
+                <option value="Sabtu">Sabtu</option>
+              </select>
+            </div>
+            <div class="mb-3">
+              <label for="waktuMulai" class="form-label">Waktu Mulai</label>
+              <input type="time" class="form-control" id="waktuMulai" required>
+            </div>
+            <div class="mb-3">
+              <label for="waktuSelesai" class="form-label">Waktu Selesai</label>
+              <input type="time" class="form-control" id="waktuSelesai" required>
+            </div>
+            <div class="mb-3">
+              <label for="mataPelajaran" class="form-label">Mata Pelajaran</label>
+              <input type="text" class="form-control" id="mataPelajaran" required>
+            </div>
+            <div class="mb-3">
+              <label for="guru" class="form-label">Guru</label>
+              <input type="text" class="form-control" id="guru" required>
+            </div>
+            <div class="mb-3">
+              <label for="kelas" class="form-label">Kelas</label>
+              <input type="text" class="form-control" id="kelas" required>
+            </div>
+          </form>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+          <button type="button" class="btn btn-primary" id="simpanJadwal">Simpan</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Edit -->
+  <div class="modal fade" id="editModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Edit Jadwal Pelajaran</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <form id="formEdit">
+            <input type="hidden" id="editId">
+            <div class="mb-3">
+              <label for="editHari" class="form-label">Hari</label>
+              <select class="form-select" id="editHari" required>
+                <option value="Senin">Senin</option>
+                <option value="Selasa">Selasa</option>
+                <option value="Rabu">Rabu</option>
+                <option value="Kamis">Kamis</option>
+                <option value="Jumat">Jumat</option>
+                <option value="Sabtu">Sabtu</option>
+              </select>
+            </div>
+            <div class="mb-3">
+              <label for="editWaktuMulai" class="form-label">Waktu Mulai</label>
+              <input type="time" class="form-control" id="editWaktuMulai" required>
+            </div>
+            <div class="mb-3">
+              <label for="editWaktuSelesai" class="form-label">Waktu Selesai</label>
+              <input type="time" class="form-control" id="editWaktuSelesai" required>
+            </div>
+            <div class="mb-3">
+              <label for="editMataPelajaran" class="form-label">Mata Pelajaran</label>
+              <input type="text" class="form-control" id="editMataPelajaran" required>
+            </div>
+            <div class="mb-3">
+              <label for="editGuru" class="form-label">Guru</label>
+              <input type="text" class="form-control" id="editGuru" required>
+            </div>
+            <div class="mb-3">
+              <label for="editKelas" class="form-label">Kelas</label>
+              <input type="text" class="form-control" id="editKelas" required>
+            </div>
+          </form>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+          <button type="button" class="btn btn-primary" id="updateJadwal">Perbarui</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Tim Pengembang -->
+  <div class="modal fade no-print" id="teamModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Tim Pengembang Jadwal Pelajaran Digital</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <div class="team-member">
+            <div class="team-member-avatar">
+              <i class="fas fa-user-circle"></i>
+            </div>
+            <div class="team-member-info">
+              <h6>Nurul Hikmah Aulia</h6>
+            </div>
+          </div>
+          <div class="team-member">
+            <div class="team-member-avatar">
+              <i class="fas fa-user-circle"></i>
+            </div>
+            <div class="team-member-info">
+              <h6>Resti Aulia</h6>
+            </div>
+          </div>
+          <div class="team-member">
+            <div class="team-member-avatar">
+              <i class="fas fa-user-circle"></i>
+            </div>
+            <div class="team-member-info">
+              <h6>Rijwan</h6>
+            </div>
+          </div>
+          <div class="team-member">
+            <div class="team-member-avatar">
+              <i class="fas fa-user-circle"></i>
+            </div>
+            <div class="team-member-info">
+              <h6>Moch Akbar</h6>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Tutup</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Print Section (Hidden) -->
+  <div id="printSection" class="print-section" style="display: none;">
+    <div class="container mt-4">
+      <div class="text-center mb-4">
+        <h3>JADWAL PELAJARAN SEKOLAH</h3>
+        <h4>KELAS XII</h4>
+        <p>Tahun Ajaran 2023/2024</p>
+        <hr style="border-top: 2px solid #000; margin: 10px 0;">
+      </div>
+      <table class="table table-bordered" style="width:100%">
+        <thead>
+          <tr>
+            <th style="width: 15%">Hari</th>
+            <th style="width: 20%">Waktu</th>
+            <th style="width: 25%">Mata Pelajaran</th>
+            <th style="width: 20%">Guru</th>
+            <th style="width: 20%">Kelas</th>
+          </tr>
+        </thead>
+        <tbody id="printBody">
+          <!-- Data akan diisi oleh JavaScript -->
+        </tbody>
+      </table>
+      <div class="row mt-4">
+        <div class="col-6 text-center">
+          <p>Mengetahui,<br>Guru Mata Pelajaran</p>
+          <br><br>
+          <p>_________________________</p>
+        </div>
+        <div class="col-6 text-center">
+          <p>Mengetahui,<br>Kepala Sekolah</p>
+          <br><br>
+          <p>_________________________</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer dengan kredit tim -->
+  <footer class="container mt-5 mb-4 no-print">
+    <div class="text-center">
+      <p class="text-muted">Dikembangkan oleh <a href="#" data-bs-toggle="modal" data-bs-target="#teamModal">Tim Pengembang Jadwal Pelajaran Digital</a> &copy; 2025</p>
+    </div>
+  </footer>
+
+  <!-- Firebase App (core) -->
+  <script type="module">
+    // [Kode Firebase tetap sama seperti sebelumnya]
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js'
+    import { 
+      getFirestore,
+      collection,
+      doc,
+      getDocs,
+      addDoc,
+      deleteDoc,
+      updateDoc,
+      query,
+      orderBy
+    } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js'
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDdr0fxnYpfeG2b6GlTQ_-4TqpmGk2uvOk",
+      authDomain: "insan-cemerlang-80713.firebaseapp.com",
+      projectId: "insan-cemerlang-80713",
+      storageBucket: "insan-cemerlang-80713.appspot.com",
+      messagingSenderId: "1016858047753",
+      appId: "1:1016858047753:web:0534dda2085c2adab68fd8",
+      measurementId: "G-E7G0K9XTCD"
+    };
+
+    // Initialize Firebase
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    // Fungsi untuk mengambil daftar jadwal
+    window.ambilDaftarJadwal = async function() {
+      try {
+        // Coba ambil data dari Firebase
+        const q = query(collection(db, "jadwal"), orderBy("hariOrder", "asc"), orderBy("waktuMulai", "asc"));
+        const querySnapshot = await getDocs(q);
+        const jadwalList = [];
+        
+        querySnapshot.forEach((doc) => {
+          jadwalList.push({ id: doc.id, ...doc.data() });
+        });
+        
+        // Simpan ke localStorage sebagai backup
+        localStorage.setItem('jadwalData', JSON.stringify(jadwalList));
+        
+        // Sembunyikan alert error jika sebelumnya muncul
+        $('.alert-firebase').hide();
+        
+        return jadwalList;
+      } catch (error) {
+        console.error("Error mengambil data dari Firebase: ", error);
+        
+        // Tampilkan alert error
+        $('#error-message').text('Error: ' + error.message);
+        $('.alert-firebase').show();
+        
+        // Coba ambil dari localStorage sebagai fallback
+        try {
+          const localData = localStorage.getItem('jadwalData');
+          if (localData) {
+            return JSON.parse(localData);
+          }
+        } catch (e) {
+          console.error("Error mengambil data dari localStorage: ", e);
+        }
+        
+        return [];
+      }
+    }
+
+    // Fungsi untuk menambah jadwal
+    window.tambahJadwal = async function(jadwal) {
+      try {
+        // Menambahkan field hariOrder untuk pengurutan
+        const hariOrderMap = {
+          "Senin": 1, "Selasa": 2, "Rabu": 3, "Kamis": 4, "Jumat": 5, "Sabtu": 6
+        };
+        jadwal.hariOrder = hariOrderMap[jadwal.hari] || 7;
+        
+        // Coba simpan ke Firebase
+        const docRef = await addDoc(collection(db, "jadwal"), jadwal);
+        
+        // Update data di localStorage juga
+        const currentData = JSON.parse(localStorage.getItem('jadwalData') || '[]');
+        currentData.push({ id: docRef.id, ...jadwal });
+        localStorage.setItem('jadwalData', JSON.stringify(currentData));
+        
+        // Sembunyikan alert error jika sebelumnya muncul
+        $('.alert-firebase').hide();
+        
+        return true;
+      } catch (error) {
+        console.error("Error menambah jadwal ke Firebase: ", error);
+        
+        // Simpan ke localStorage sebagai fallback
+        try {
+          const currentData = JSON.parse(localStorage.getItem('jadwalData') || '[]');
+          jadwal.id = 'local-' + Date.now();
+          currentData.push(jadwal);
+          localStorage.setItem('jadwalData', JSON.stringify(currentData));
+          
+          // Tampilkan alert warning
+          $('#error-message').text('Data disimpan secara lokal karena koneksi error: ' + error.message);
+          $('.alert-firebase').show();
+          
+          return true;
+        } catch (e) {
+          console.error("Error menyimpan ke localStorage: ", e);
+          return false;
+        }
+      }
+    }
+
+    // Fungsi untuk mengubah jadwal
+    window.ubahJadwal = async function(id, jadwal) {
+      try {
+        // Menambahkan field hariOrder untuk pengurutan
+        const hariOrderMap = {
+          "Senin": 1, "Selasa": 2, "Rabu": 3, "Kamis": 4, "Jumat": 5, "Sabtu": 6
+        };
+        jadwal.hariOrder = hariOrderMap[jadwal.hari] || 7;
+        
+        // Coba update di Firebase
+        const jadwalRef = doc(db, "jadwal", id);
+        await updateDoc(jadwalRef, jadwal);
+        
+        // Update data di localStorage juga
+        const currentData = JSON.parse(localStorage.getItem('jadwalData') || '[]');
+        const index = currentData.findIndex(item => item.id === id);
+        if (index !== -1) {
+          currentData[index] = { id, ...jadwal };
+          localStorage.setItem('jadwalData', JSON.stringify(currentData));
+        }
+        
+        // Sembunyikan alert error jika sebelumnya muncul
+        $('.alert-firebase').hide();
+        
+        return true;
+      } catch (error) {
+        console.error("Error mengubah jadwal di Firebase: ", error);
+        
+        // Update di localStorage sebagai fallback
+        try {
+          const currentData = JSON.parse(localStorage.getItem('jadwalData') || '[]');
+          const index = currentData.findIndex(item => item.id === id);
+          if (index !== -1) {
+            currentData[index] = { id, ...jadwal };
+            localStorage.setItem('jadwalData', JSON.stringify(currentData));
+          }
+          
+          // Tampilkan alert warning
+          $('#error-message').text('Data diperbarui secara lokal karena koneksi error: ' + error.message);
+          $('.alert-firebase').show();
+          
+          return true;
+        } catch (e) {
+          console.error("Error update ke localStorage: ", e);
+          return false;
+        }
+      }
+    }
+
+    // Fungsi untuk menghapus jadwal
+    window.hapusJadwal = async function(id) {
+      try {
+        // Coba hapus dari Firebase
+        await deleteDoc(doc(db, "jadwal", id));
+        
+        // Hapus dari localStorage juga
+        const currentData = JSON.parse(localStorage.getItem('jadwalData') || '[]');
+        const filteredData = currentData.filter(item => item.id !== id);
+        localStorage.setItem('jadwalData', JSON.stringify(filteredData));
+        
+        // Sembunyikan alert error jika sebelumnya muncul
+        $('.alert-firebase').hide();
+        
+        return true;
+      } catch (error) {
+        console.error("Error menghapus jadwal dari Firebase: ", error);
+        
+        // Hapus dari localStorage sebagai fallback
+        try {
+          const currentData = JSON.parse(localStorage.getItem('jadwalData') || '[]');
+          const filteredData = currentData.filter(item => item.id !== id);
+          localStorage.setItem('jadwalData', JSON.stringify(filteredData));
+          
+          // Tampilkan alert warning
+          $('#error-message').text('Data dihapus secara lokal karena koneksi error: ' + error.message);
+          $('.alert-firebase').show();
+          
+          return true;
+        } catch (e) {
+          console.error("Error hapus dari localStorage: ", e);
+          return false;
+        }
+      }
+    }
+  </script>
+
+  <!-- Aplikasi JavaScript -->
+  <script>
+    $(document).ready(function() {
+      // Memuat jadwal saat halaman dimuat
+      muatJadwal();
+      
+      // Event listener untuk tombol simpan
+      $("#simpanJadwal").click(async function() {
+        const jadwal = {
+          hari: $("#hari").val(),
+          waktuMulai: $("#waktuMulai").val(),
+          waktuSelesai: $("#waktuSelesai").val(),
+          mataPelajaran: $("#mataPelajaran").val(),
+          guru: $("#guru").val(),
+          kelas: $("#kelas").val()
+        };
+        
+        if (Object.values(jadwal).some(x => x === "")) {
+          alert("Harap isi semua field!");
+          return;
+        }
+        
+        const berhasil = await tambahJadwal(jadwal);
+        if (berhasil) {
+          $("#tambahModal").modal("hide");
+          $("#formTambah")[0].reset();
+          muatJadwal();
+          alert("Jadwal berhasil disimpan!");
+        } else {
+          alert("Gagal menyimpan jadwal. Silakan coba lagi.");
+        }
+      });
+      
+      // Event listener untuk tombol update
+      $("#updateJadwal").click(async function() {
+        const id = $("#editId").val();
+        const jadwal = {
+          hari: $("#editHari").val(),
+          waktuMulai: $("#editWaktuMulai").val(),
+          waktuSelesai: $("#editWaktuSelesai").val(),
+          mataPelajaran: $("#editMataPelajaran").val(),
+          guru: $("#editGuru").val(),
+          kelas: $("#editKelas").val()
+        };
+        
+        const berhasil = await ubahJadwal(id, jadwal);
+        if (berhasil) {
+          $("#editModal").modal("hide");
+          muatJadwal();
+          alert("Jadwal berhasil diperbarui!");
+        } else {
+          alert("Gagal memperbarui jadwal. Silakan coba lagi.");
+        }
+      });
+      
+      // Event listener untuk tombol cetak - DIPERBAIKI
+      $("#printBtn").click(async function() {
+        // Siapkan data untuk dicetak dan tunggu sampai selesai
+        await siapkanCetakan();
+        
+        // Tunggu sebentar untuk memastikan DOM telah diperbarui
+        setTimeout(function() {
+          // Cetak dokumen
+          window.print();
+        }, 100);
+      });
+      
+      // Event listener untuk tombol share WhatsApp
+      $("#shareBtn").click(function() {
+        shareWhatsApp();
+      });
+    });
+    
+    // Fungsi untuk memuat jadwal dari Firebase
+    async function muatJadwal() {
+      const jadwalList = await ambilDaftarJadwal();
+      const tbody = $("#jadwal-table tbody");
+      tbody.empty();
+      
+      if (jadwalList.length === 0) {
+        tbody.append(
+          `<tr>
+            <td colspan="6" class="text-center">Tidak ada jadwal pelajaran. Silakan tambah jadwal baru.</td>
+          </tr>`
+        );
+        return;
+      }
+      
+      jadwalList.forEach(jadwal => {
+        const waktu = `${formatWaktu(jadwal.waktuMulai)} - ${formatWaktu(jadwal.waktuSelesai)}`;
+        
+        tbody.append(
+          `<tr>
+            <td>${jadwal.hari}</td>
+            <td>${waktu}</td>
+            <td>${jadwal.mataPelajaran}</td>
+            <td>${jadwal.guru}</td>
+            <td>${jadwal.kelas}</td>
+            <td class="text-center no-print">
+              <button class="btn btn-sm btn-outline-primary btn-edit" data-id="${jadwal.id}">
+                <i class="fas fa-edit"></i>
+              </button>
+              <button class="btn btn-sm btn-outline-danger btn-hapus" data-id="${jadwal.id}">
+                <i class="fas fa-trash"></i>
+              </button>
+            </td>
+          </tr>`
+        );
+      });
+      
+      // Tambahkan event listener untuk tombol edit dan hapus
+      $(".btn-edit").click(function() {
+        const id = $(this).data("id");
+        editJadwal(id);
+      });
+      
+      $(".btn-hapus").click(function() {
+        const id = $(this).data("id");
+        hapusJadwalConfirm(id);
+      });
+    }
+    
+    // Fungsi untuk memformat waktu (dari format 24 jam ke 12 jam)
+    function formatWaktu(waktu) {
+      if (!waktu) return "";
+      
+      const [jam, menit] = waktu.split(":");
+      const jamNum = parseInt(jam);
+      const ampm = jamNum >= 12 ? "PM" : "AM";
+      const jam12 = jamNum % 12 || 12;
+      
+      return `${jam12}:${menit} ${ampm}`;
+    }
+    
+    // Fungsi untuk mengedit jadwal
+    async function editJadwal(id) {
+      try {
+        const jadwalList = await ambilDaftarJadwal();
+        const jadwal = jadwalList.find(j => j.id === id);
+        
+        if (jadwal) {
+          $("#editId").val(jadwal.id);
+          $("#editHari").val(jadwal.hari);
+          $("#editWaktuMulai").val(jadwal.waktuMulai);
+          $("#editWaktuSelesai").val(jadwal.waktuSelesai);
+          $("#editMataPelajaran").val(jadwal.mataPelajaran);
+          $("#editGuru").val(jadwal.guru);
+          $("#editKelas").val(jadwal.kelas);
+          
+          $("#editModal").modal("show");
+        }
+      } catch (error) {
+        console.error("Error mengambil data jadwal: ", error);
+        alert("Terjadi kesalahan saat mengambil data jadwal");
+      }
+    }
+    
+    // Fungsi untuk konfirmasi hapus jadwal
+    async function hapusJadwalConfirm(id) {
+      if (confirm("Apakah Anda yakin ingin menghapus jadwal ini?")) {
+        const berhasil = await hapusJadwal(id);
+        if (berhasil) {
+          muatJadwal();
+          alert("Jadwal berhasil dihapus!");
+        } else {
+          alert("Gagal menghapus jadwal. Silakan coba lagi.");
+        }
+      }
+    }
+    
+    // Fungsi untuk menyiapkan data cetakan - DIPERBAIKI
+    async function siapkanCetakan() {
+      const jadwalList = await ambilDaftarJadwal();
+      const printBody = $("#printBody");
+      printBody.empty();
+      
+      if (jadwalList.length === 0) {
+        printBody.append(
+          `<tr>
+            <td colspan="5" class="text-center">Tidak ada jadwal pelajaran.</td>
+          </tr>`
+        );
+        return;
+      }
+      
+      jadwalList.forEach(jadwal => {
+        const waktu = `${formatWaktu(jadwal.waktuMulai)} - ${formatWaktu(jadwal.waktuSelesai)}`;
+        
+        printBody.append(
+          `<tr>
+            <td>${jadwal.hari}</td>
+            <td>${waktu}</td>
+            <td>${jadwal.mataPelajaran}</td>
+            <td>${jadwal.guru}</td>
+            <td>${jadwal.kelas}</td>
+          </tr>`
+        );
+      });
+    }
+    
+    // Fungsi untuk berbagi melalui WhatsApp
+    async function shareWhatsApp() {
+      const jadwalList = await ambilDaftarJadwal();
+      
+      if (jadwalList.length === 0) {
+        alert("Tidak ada jadwal untuk dibagikan");
+        return;
+      }
+      
+      // Membuat teks untuk dibagikan
+      let teks = "Jadwal Pelajaran:\n\n";
+      
+      // Kelompokkan jadwal berdasarkan hari
+      const jadwalByHari = {};
+      jadwalList.forEach(jadwal => {
+        if (!jadwalByHari[jadwal.hari]) {
+          jadwalByHari[jadwal.hari] = [];
+        }
+        jadwalByHari[jadwal.hari].push(jadwal);
+      });
+      
+      // Urutkan hari
+      const hariOrder = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+      
+      hariOrder.forEach(hari => {
+        if (jadwalByHari[hari]) {
+          teks += `*${hari}:*\n`;
+          
+          jadwalByHari[hari].forEach(jadwal => {
+            const waktu = `${formatWaktu(jadwal.waktuMulai)} - ${formatWaktu(jadwal.waktuSelesai)}`;
+            teks += `${waktu} - ${jadwal.mataPelajaran} (${jadwal.guru}) - ${jadwal.kelas}\n`;
+          });
+          
+          teks += "\n";
+        }
+      });
+      
+      // Encode teks untuk URL
+      const teksEncoded = encodeURIComponent(teks);
+      
+      // Buka WhatsApp
+      window.open(`https://wa.me/?text=${teksEncoded}`, "_blank");
+    }
+  </script>
+</body>
+
+</html>
